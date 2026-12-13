@@ -20,7 +20,7 @@ The action can be passed a CloudFormation Stack `name` and a `template` file. Th
 
 ## Enhanced Change Set Support
 
-This action supports three modes of operation for better change set management:
+This action supports four modes of operation for better change set management:
 
 ### 1. Create & Execute (Default)
 
@@ -63,6 +63,20 @@ This action supports three modes of operation for better change set management:
     execute-change-set-id: ${{ steps.create-changeset.outputs.change-set-id }}
 ```
 
+### 4. Delete a Stack
+
+> **Warning:** `mode: delete` deletes the stack named by `name` and the resources it manages. It runs only when you set it explicitly.
+
+```yaml
+- name: Delete Stack
+  uses: aws-actions/aws-cloudformation-github-deploy@v2
+  with:
+    mode: 'delete'
+    name: MyStack
+```
+
+The action waits for the deletion to finish and fails if it does not. If the stack does not exist, nothing happens and the step succeeds. If termination protection is enabled on the stack, the action fails without deleting it. Only `name` and `timeout-in-minutes` are used in this mode; other inputs are ignored.
+
 ### Drift-Aware Change Sets
 
 Create change sets that can revert resource drift:
@@ -76,6 +90,25 @@ Create change sets that can revert resource drift:
     template: myStack.yaml
     deployment-mode: 'REVERT_DRIFT'
 ```
+
+### Express Deployments
+
+Set `deployment-config` to a YAML or JSON object that maps to the CloudFormation `DeploymentConfig` structure. Supported keys are `Mode` (`STANDARD` or `EXPRESS`) and `DisableRollback` (`true` or `false`). `EXPRESS` completes stack operations when resource configuration is applied, without waiting for resources to become ready to serve traffic. Unknown keys and invalid values fail the action. When empty, nothing is sent.
+
+```yaml
+- name: Deploy with express mode
+  uses: aws-actions/aws-cloudformation-github-deploy@v2
+  with:
+    name: MyStack
+    template: myStack.yaml
+    deployment-config: |
+      Mode: EXPRESS
+      DisableRollback: false
+```
+
+JSON also works: `deployment-config: '{"Mode":"EXPRESS","DisableRollback":false}'`.
+
+Express mode turns rollback off by default (see the [express mode guide](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/cloudformation-express-mode.html) and the [DeploymentConfig reference](https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_DeploymentConfig.html)). To avoid a surprise, the action requires `DisableRollback` to be set explicitly whenever `Mode` is `EXPRESS`; set it to `false` to keep rollback. `DisableRollback` may also be used with `STANDARD` or without `Mode`. The action fails before calling AWS if `DisableRollback` is `false` in `deployment-config` while the `disable-rollback` input is `true`. Because `disable-rollback` defaults to `false`, it counts as set only when it is `true`.
 
 ### PR Review Workflow
 
@@ -192,6 +225,30 @@ This workflow will:
 
 A few inputs are highlighted below. See [action.yml](action.yml) for the full documentation for this action's inputs and outputs.
 
+#### stack-policy (OPTIONAL)
+
+Applies a [stack policy](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/protect-stack-resources.html) to the stack with `SetStackPolicy` after the change set is executed. The value can be a path to a JSON file, an S3 URL, or the policy JSON itself. For a new stack, the policy is set after the stack is created, so it protects later updates. It is not applied in `create-only` or `execute-only` mode, or when `no-execute-changeset` is true.
+
+```yaml
+- uses: aws-actions/aws-cloudformation-github-deploy@v2
+  with:
+    name: MyStack
+    template: myStack.yaml
+    stack-policy: stack-policy.json
+```
+
+#### use-previous-template (OPTIONAL)
+
+Set `use-previous-template: true` to update an existing stack with its current template, for example to change only parameters or tags. Omit `template` in this case. The action fails if `template` is also set, or if the stack does not exist yet.
+
+```yaml
+- uses: aws-actions/aws-cloudformation-github-deploy@v2
+  with:
+    name: MyStack
+    use-previous-template: true
+    parameter-overrides: 'ImageTag=v2'
+```
+
 #### parameter-overrides (OPTIONAL)
 
 To override parameter values in the template you can provide a string or a file that is either local or an URL.
@@ -210,6 +267,10 @@ Override parameters using a local JSON file: `"file:///${{ github.workspace }}/p
   }
 ]
 ```
+
+#### capabilities (OPTIONAL)
+
+A comma-delimited list of capabilities to acknowledge, for example `CAPABILITY_IAM,CAPABILITY_NAMED_IAM`. The default is `CAPABILITY_IAM`. Because an empty value uses the default, set `capabilities: none` to send no capabilities. A template that needs a capability then fails in CloudFormation instead of being acknowledged.
 
 > You can learn more about [AWS CloudFormation](https://aws.amazon.com/cloudformation/)
 
@@ -245,7 +306,8 @@ This action requires the following minimum set of permissions:
         "cloudformation:DeleteChangeSet",
         "cloudformation:DeleteStack",
         "cloudformation:ExecuteChangeSet",
-        "cloudformation:DescribeEvents"
+        "cloudformation:DescribeEvents",
+        "cloudformation:SetStackPolicy"
       ],
       "Resource": "*"
     }
@@ -266,6 +328,7 @@ The action makes the following AWS CloudFormation API calls depending on the ope
 **Create & Execute Mode (default):**
 
 - `ExecuteChangeSet` - Execute the created change set
+- `SetStackPolicy` - Apply the stack policy (only when `stack-policy` is set)
 - `DescribeStacks` - Get final stack status and outputs after execution
 
 **Create Only Mode:**
@@ -276,6 +339,11 @@ The action makes the following AWS CloudFormation API calls depending on the ope
 
 - `ExecuteChangeSet` - Execute existing change set by ID
 - `DescribeStacks` - Get final stack status and outputs after execution
+
+**Delete Mode:**
+
+- `DescribeStacks` - Check that the stack exists and whether termination protection is enabled
+- `DeleteStack` - Delete the stack
 
 **Error Reporting (when change set creation fails):**
 
