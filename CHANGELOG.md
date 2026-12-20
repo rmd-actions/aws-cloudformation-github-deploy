@@ -4,6 +4,55 @@ All notable changes to this project will be documented in this file. See [standa
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-16
+
+### Features
+
+- **Use Previous Parameter Values**: Added `use-previous-parameter-values` input to keep the current value of parameters not set in `parameter-overrides` (#237)
+- **YAML Map for Parameter Overrides**: `parameter-overrides` also accepts a YAML or JSON map (#238)
+- **No Wait**: Added `no-wait` input to return once CloudFormation accepts the execution (#239, #199)
+
+### Bug Fixes
+
+- The action waits for change set cleanup and fails when change set creation does not complete (#236)
+
+## [2.4.0] - 2026-12-14
+
+### Features
+
+- **Express Mode**: Added `deployment-config` input, passed to CloudFormation as `DeploymentConfig` (`Mode`, `DisableRollback`) (#226)
+- **Use Previous Template**: Added `use-previous-template` input for updates without a `template` (#229, #182)
+- **Stack Policy**: Added `stack-policy` input, applied with `SetStackPolicy` (#230, #56)
+- **Delete Mode**: Added `mode: delete` to delete a stack and wait for completion (#231, #149)
+
+### Bug Fixes
+
+- `disable-rollback` is passed to `ExecuteChangeSet` again (#226)
+- A missing stack is detected correctly on first deploy (#227, #214)
+- `capabilities: none` sends no capabilities (#228, #134)
+- The first event poll no longer pages through the whole stack history (#219)
+- The summary no longer says the stack is up to date when stack events could not be read (#234, #233)
+
+### Other
+
+- Documented the IAM permissions required by optional inputs (#232)
+
+## [2.3.0] - 2026-12-07
+
+### Bug Fixes
+
+- Fail proxy requests when the proxy CONNECT reply is not 200 (#220)
+- **Nested Stack Events**: Fixed event monitoring for nested stacks (#202)
+
+### Dependencies
+
+- Routine dependency updates (#222)
+- Bump undici from 6.24.1 to 6.28.0 (#204)
+- Bump js-yaml from 4.1.1 to 4.3.1 (#205, #206, #211)
+- Bump brace-expansion (#208, #215)
+- Bump fast-xml-builder from 1.1.5 to 1.2.0 (#200)
+- Bump dev dependencies: handlebars (#216), browserslist (#209), @humanfs/node (#207), baseline-browser-mapping (#210)
+
 ## [2.2.0] - 2026-04-27
 
 ### Features
